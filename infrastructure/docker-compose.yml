@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # Broker MQTT
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: mqtt-broker
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-logs:/mosquitto/log
+    networks:
+      - smart-agri-network
+    restart: unless-stopped
+
+  # Base de données MongoDB
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: smartagri123
+      MONGO_INITDB_DATABASE: agriculture
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - smart-agri-network
+    restart: unless-stopped
+
+  # Grafana pour visualisation
+  grafana:
+    image: grafana/grafana:10.0.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_INSTALL_PLUGINS=grafana-clock-panel
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - smart-agri-network
+    depends_on:
+      - mongodb
+    restart: unless-stopped
+
+  # Backend API
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: backend-api
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - MONGODB_URI=mongodb://admin:smartagri123@mongodb:27017/agriculture?authSource=admin
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - SECRET_KEY=votre-secret-key-changez-moi
+    volumes:
+      - ../backend:/app
+    networks:
+      - smart-agri-network
+    depends_on:
+      - mongodb
+      - mosquitto
+    restart: unless-stopped
+
+  # Frontend Web
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: frontend-web
+    ports:
+      - "3001:80"
+    networks:
+      - smart-agri-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mosquitto-data:
+  mosquitto-logs:
+  mongo-data:
+  grafana-data:
+
+networks:
+  smart-agri-network:
+    driver: bridge
