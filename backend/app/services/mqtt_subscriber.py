@@ -4,6 +4,8 @@ Reçoit les données des capteurs IoT et les stocke dans MongoDB
 """
 
 import json
+import os
+import uuid
 import paho.mqtt.client as mqtt
 from datetime import datetime
 from threading import Thread
@@ -11,11 +13,13 @@ from app.services.database import get_collection
 
 class MQTTSubscriber:
     """Subscriber MQTT pour recevoir les données des capteurs"""
-    
+
     def __init__(self, broker_address, broker_port):
         self.broker_address = broker_address
         self.broker_port = broker_port
-        self.client = mqtt.Client(client_id="backend_subscriber")
+        # Use unique client ID to avoid conflicts with Flask reloader
+        client_id = f"backend_subscriber_{uuid.uuid4().hex[:8]}"
+        self.client = mqtt.Client(client_id=client_id)
         self.connected = False
         
         # Configuration des callbacks
@@ -127,12 +131,22 @@ _mqtt_subscriber = None
 def start_mqtt_subscriber(config):
     """Démarrer le subscriber MQTT en arrière-plan"""
     global _mqtt_subscriber
-    
+
+    # Skip in Flask reloader parent process (only run in child)
+    if os.environ.get('WERKZEUG_RUN_MAIN') != 'true' and os.environ.get('FLASK_ENV') == 'development':
+        print("⏭️  MQTT Subscriber: attente du processus principal Flask...")
+        return
+
+    # Prevent multiple starts
+    if _mqtt_subscriber is not None:
+        print("⚠️  MQTT Subscriber déjà démarré")
+        return
+
     broker = config.get('MQTT_BROKER', 'localhost')
     port = config.get('MQTT_PORT', 1883)
-    
+
     _mqtt_subscriber = MQTTSubscriber(broker, port)
-    
+
     # Démarrer dans un thread séparé
     thread = Thread(target=_mqtt_subscriber.start, daemon=True)
     thread.start()

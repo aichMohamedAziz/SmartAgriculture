@@ -32,25 +32,6 @@ services:
       - smart-agri-network
     restart: unless-stopped
 
-  # Grafana pour visualisation
-  grafana:
-    image: grafana/grafana:10.0.0
-    container_name: grafana
-    ports:
-      - "3000:3000"
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin123
-      - GF_INSTALL_PLUGINS=grafana-clock-panel
-    volumes:
-      - grafana-data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning
-    networks:
-      - smart-agri-network
-    depends_on:
-      - mongodb
-    restart: unless-stopped
-
   # Backend API
   backend:
     build:
@@ -58,7 +39,7 @@ services:
       dockerfile: Dockerfile
     container_name: backend-api
     ports:
-      - "5000:5000"
+      - "5001:5000"
     environment:
       - FLASK_ENV=development
       - MONGODB_URI=mongodb://admin:smartagri123@mongodb:27017/agriculture?authSource=admin
@@ -81,10 +62,29 @@ services:
       dockerfile: Dockerfile
     container_name: frontend-web
     ports:
-      - "3001:80"
+      - "3001:3001"
+    environment:
+      - VITE_API_URL=/api
     networks:
       - smart-agri-network
     depends_on:
+      - backend
+    restart: unless-stopped
+
+  # IoT Sensor Simulator
+  iot-simulator:
+    build:
+      context: ../iot
+      dockerfile: Dockerfile
+    container_name: iot-simulator
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - PUBLISH_INTERVAL=10
+    networks:
+      - smart-agri-network
+    depends_on:
+      - mosquitto
       - backend
     restart: unless-stopped
 
@@ -92,7 +92,6 @@ volumes:
   mosquitto-data:
   mosquitto-logs:
   mongo-data:
-  grafana-data:
 
 networks:
   smart-agri-network:

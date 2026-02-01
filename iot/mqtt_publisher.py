@@ -142,12 +142,13 @@ class MQTTPublisher:
 
 def main():
     """Fonction principale"""
-    # Configuration du broker MQTT
-    # Modifier ces valeurs selon votre configuration
-    BROKER_ADDRESS = "localhost"  # ou l'IP de votre broker
-    BROKER_PORT = 1883
-    PUBLISH_INTERVAL = 10  # secondes
-    
+    import os
+
+    # Configuration du broker MQTT via variables d'environnement
+    BROKER_ADDRESS = os.getenv("MQTT_BROKER", "localhost")
+    BROKER_PORT = int(os.getenv("MQTT_PORT", 1883))
+    PUBLISH_INTERVAL = int(os.getenv("PUBLISH_INTERVAL", 10))
+
     publisher = MQTTPublisher(BROKER_ADDRESS, BROKER_PORT)
     publisher.run(PUBLISH_INTERVAL)
 

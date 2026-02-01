@@ -21,6 +21,7 @@ EXPOSE 5000
 # Variable d'environnement
 ENV FLASK_APP=app/main.py
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app
 
 # Commande de démarrage
 CMD ["python", "app/main.py"]
